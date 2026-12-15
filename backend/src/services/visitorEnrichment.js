@@ -1,14 +1,6 @@
 import { whoisIp } from 'whoiser';
 import { lookupIp } from './ipEnrichment.js';
-
-function isLocalIp(ip) {
-  if (!ip || typeof ip !== 'string') return true;
-  if (ip === '::1' || ip === '::ffff:127.0.0.1') return true;
-  if (ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.'))
-    return true;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return true;
-  return false;
-}
+import { ipIsPublic } from '../utils/ipAddress.js';
 
 function cleanIp(ip) {
   return ip.replace(/^::ffff:/i, '').trim();
@@ -24,7 +16,7 @@ export async function lookupGeo(ip) {
     isp: '—',
     vpnLikely: false,
   };
-  if (!ip || isLocalIp(ip)) {
+  if (!ipIsPublic(ip)) {
     return { ...fallback, country: 'Local', location: 'Local', isp: 'Local' };
   }
   const clean = cleanIp(ip);
@@ -77,18 +69,21 @@ function formatWhoisSummary(data) {
  * IP WHOIS (RDAP-backed via whoiser) — org, netname, route.
  */
 export async function lookupWhoisSummary(ip) {
-  if (!ip || isLocalIp(ip)) return '';
+  if (!ipIsPublic(ip)) return '';
   const clean = cleanIp(ip);
+  let timeout;
   try {
     const data = await Promise.race([
       whoisIp(clean, { timeout: 6000 }),
-      new Promise((_, rej) =>
-        setTimeout(() => rej(new Error('whois timeout')), 6500)
-      ),
+      new Promise((_, rej) => {
+        timeout = setTimeout(() => rej(new Error('whois timeout')), 6500);
+      }),
     ]);
     return formatWhoisSummary(data);
   } catch {
     return '';
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

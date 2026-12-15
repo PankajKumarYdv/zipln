@@ -107,10 +107,7 @@ export async function recordClick({ urlDoc, req }) {
   const deviceType = resolveDeviceType(ua, parser);
   const osType = parser.getOS().name || 'unknown';
   const browserName = parser.getBrowser().name || 'unknown';
-  const ip =
-    req.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.socket?.remoteAddress ||
-    '';
+  const ip = extractClientIp(req);
 
   const doc = await ClickAnalytics.create({
     urlId: urlDoc._id,
@@ -130,4 +127,8 @@ export async function recordClick({ urlDoc, req }) {
   await urlDoc.save();
 
   enrichVisitorRecord(doc._id, ClickAnalytics, ip).catch(() => {});
+}
+
+export function extractClientIp(req) {
+  return typeof req.ip === 'string' ? req.ip : '';
 }

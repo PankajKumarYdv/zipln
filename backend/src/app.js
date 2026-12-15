@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
 import authRoutes from './routes/authRoutes.js';
 import urlRoutes from './routes/urlRoutes.js';
 import apiKeyRoutes from './routes/apiKeyRoutes.js';
@@ -20,11 +21,32 @@ export function createApp() {
   ensureUploadDir();
 
   const app = express();
-  app.set('trust proxy', 1);
+  const clientUrl = process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
+  if (!clientUrl) throw new Error('CLIENT_URL is required in production');
+  const allowedOrigin = new URL(clientUrl).origin;
+  const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? '1', 10);
+  app.set('trust proxy', Number.isInteger(trustProxyHops) && trustProxyHops >= 0 ? trustProxyHops : 1);
+
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'", 'https:'],
+        upgradeInsecureRequests: [],
+      },
+    },
+  }));
 
   app.use(
     cors({
-      origin: process.env.CLIENT_URL || true,
+      origin: (origin, callback) => callback(null, !origin || origin === allowedOrigin),
       credentials: true,
     })
   );
@@ -34,6 +56,9 @@ export function createApp() {
     '/uploads',
     express.static(path.join(__dirname, '../uploads'), {
       maxAge: '7d',
+      setHeaders(res) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
     })
   );
 
@@ -84,3 +109,5 @@ export function createApp() {
 
   return app;
 }
+
+export const app = createApp();
