@@ -274,6 +274,10 @@ describe('security regressions', () => {
     const tooManyFields = request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`);
     for (let index = 0; index < 6; index += 1) tooManyFields.field(`field${index}`, 'x');
     expect((await tooManyFields).status).toBe(400);
+    const tooManyParts = request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`)
+      .attach('avatar', png, { filename: 'parts.png', contentType: 'image/png' });
+    for (let index = 0; index < 6; index += 1) tooManyParts.field(`part${index}`, 'x');
+    expect((await tooManyParts).status).toBe(400);
     expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`)
       .field('long', 'x'.repeat(1025))).status).toBe(400);
     expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`)
