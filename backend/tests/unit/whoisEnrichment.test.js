@@ -25,13 +25,14 @@ describe('WHOIS and geo enrichment behavior', () => {
     expect((await lookupWhoisSummary('1.1.1.1')).length).toBe(598);
   });
 
-  test('invalid network provider response falls back to the secondary geo service', async () => {
+  test('invalid network provider response returns safe fallback without a second provider request', async () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn()
-      .mockResolvedValueOnce({ json: async () => ({ success: false }) })
-      .mockResolvedValueOnce({ json: async () => ({ status: 'success', country: 'US', city: 'Fallback City' }) });
+      .mockResolvedValueOnce({ json: async () => ({ success: false }) });
     try {
-      await expect(lookupGeo('8.8.8.8')).resolves.toMatchObject({ country: 'US', location: 'Fallback City, US' });
+      await expect(lookupGeo('8.8.8.8')).resolves.toMatchObject({ country: '—', location: '—' });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+      expect(global.fetch.mock.calls[0][0]).toMatch(/^https:\/\//);
     } finally {
       global.fetch = originalFetch;
     }
