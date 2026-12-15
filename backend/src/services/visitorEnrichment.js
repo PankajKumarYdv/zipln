@@ -38,9 +38,7 @@ export function clearEnrichmentCache() {
   enrichmentInFlight.clear();
 }
 
-/**
- * HTTPS geo (works when plain HTTP to ip-api is blocked).
- */
+/** HTTPS geo lookup; `lookupIp` uses the configured HTTPS provider. */
 export async function lookupGeo(ip) {
   const fallback = {
     country: '—',
@@ -51,34 +49,7 @@ export async function lookupGeo(ip) {
   if (!ipIsPublic(ip)) {
     return { ...fallback, country: 'Local', location: 'Local', isp: 'Local' };
   }
-  const clean = cleanIp(ip);
-  try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}`, {
-      signal: controller.signal,
-    });
-    clearTimeout(t);
-    const j = await res.json();
-    if (!j.success) throw new Error('geo');
-    const isp =
-      j.connection?.isp ||
-      j.connection?.org ||
-      j.connection?.domain ||
-      '—';
-    const location =
-      [j.city, j.region, j.country].filter(Boolean).join(', ') ||
-      j.country ||
-      '—';
-    return {
-      country: j.country || '—',
-      location,
-      isp,
-      vpnLikely: Boolean(j.connection?.is_proxy || j.connection?.is_hosting),
-    };
-  } catch {
-    return lookupIp(ip);
-  }
+  return lookupIp(ip);
 }
 
 function formatWhoisSummary(data) {

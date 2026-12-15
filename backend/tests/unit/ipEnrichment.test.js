@@ -31,6 +31,7 @@ describe('visitor IP enrichment guards', () => {
     try {
       const geo = await lookupGeo('8.8.8.8');
       expect(geo.location).toBe('Mountain View, California, United States');
+      expect(global.fetch.mock.calls[0][0]).toMatch(/^https:\/\//);
       await enrichVisitorRecord('click-id', model, '10.0.0.2');
       expect(model.findByIdAndUpdate).toHaveBeenCalledWith('click-id', expect.objectContaining({ country: 'Local' }));
     } finally {
@@ -41,11 +42,12 @@ describe('visitor IP enrichment guards', () => {
   test('public fallback IP lookup uses the remote response and returns safe fallback on failure', async () => {
     const originalFetch = global.fetch;
     global.fetch = jest.fn()
-      .mockResolvedValueOnce({ json: async () => ({ status: 'success', country: 'US', city: 'Mountain View', isp: 'Example', proxy: true }) })
+      .mockResolvedValueOnce({ json: async () => ({ success: true, country: 'US', city: 'Mountain View', connection: { isp: 'Example', is_proxy: true } }) })
       .mockRejectedValueOnce(new Error('offline'));
     try {
       await expect(lookupIp('8.8.4.4')).resolves.toMatchObject({ country: 'US', vpnLikely: true });
       await expect(lookupIp('1.1.1.1')).resolves.toMatchObject({ country: '—', vpnLikely: false });
+      expect(global.fetch.mock.calls[0][0]).toMatch(/^https:\/\//);
     } finally {
       global.fetch = originalFetch;
     }
