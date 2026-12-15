@@ -1,8 +1,11 @@
 import "dotenv/config";
-import { createApp } from "./app.js";
+import { app } from "./app.js";
 import { connectDb } from "./config/db.js";
 import { User } from "./models/User.js";
+import { validateRuntimeConfig } from "./utils/runtimeConfig.js";
 import dns from 'dns'; 
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 dns.setServers(["8.8.8.8", "8.8.4.4"]);
 
@@ -24,20 +27,22 @@ async function migrateLegacyUsers() {
 }
 
 async function main() {
-  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
-    console.warn(
-      "[warn] JWT_SECRET should be set to a long random string (16+ chars) in production.",
-    );
+  const configErrors = validateRuntimeConfig();
+  if (configErrors.length) {
+    console.error(`[config] ${configErrors.join('; ')}`);
+    process.exit(1);
+    return;
   }
   await connectDb();
   await migrateLegacyUsers();
-  const app = createApp();
   app.listen(PORT, () => {
     console.log(`API listening on PORT ${PORT}`);
   });
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}

@@ -3,9 +3,10 @@ import { validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { normalizeRole } from '../utils/plan.js';
 
-function signToken(userId) {
+export function signToken(userId) {
   return jwt.sign({ sub: userId }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+    algorithm: 'HS256',
+    expiresIn: process.env.JWT_EXPIRES_IN || '1h',
   });
 }
 
@@ -53,11 +54,25 @@ export async function login(req, res) {
   const { email, password } = req.body;
   try {
     const user = await User.findOne({ email: email.toLowerCase() }).select(
-      '+password'
+      '+password +failedLoginAttempts +loginLockedUntil'
     );
+    if (user?.loginLockedUntil && user.loginLockedUntil > new Date()) {
+      return res.status(429).json({ message: 'Account temporarily locked. Try again later.' });
+    }
     if (!user || !(await user.comparePassword(password))) {
+      if (user) {
+        user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+        if (user.failedLoginAttempts >= 5) {
+          user.failedLoginAttempts = 0;
+          user.loginLockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        }
+        await user.save();
+      }
       return res.status(401).json({ message: 'Invalid email or password' });
     }
+    user.failedLoginAttempts = 0;
+    user.loginLockedUntil = null;
+    await user.save();
     const token = signToken(user._id.toString());
     return res.json({
       token,
