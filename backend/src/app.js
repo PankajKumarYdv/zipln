@@ -14,6 +14,7 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import { redirectByCode } from './controllers/urlController.js';
 import { isReservedShortCode } from './services/shortCodeService.js';
 import { ensureUploadDir } from './controllers/settingsController.js';
+import { parseTrustProxyHops } from './utils/runtimeConfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,8 +25,9 @@ export function createApp() {
   const clientUrl = process.env.CLIENT_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173');
   if (!clientUrl) throw new Error('CLIENT_URL is required in production');
   const allowedOrigin = new URL(clientUrl).origin;
-  const trustProxyHops = Number.parseInt(process.env.TRUST_PROXY_HOPS ?? '1', 10);
-  app.set('trust proxy', Number.isInteger(trustProxyHops) && trustProxyHops >= 0 ? trustProxyHops : 1);
+  const trustProxyHops = parseTrustProxyHops(process.env.TRUST_PROXY_HOPS ?? '1');
+  if (trustProxyHops === null) throw new Error('TRUST_PROXY_HOPS must be a non-negative integer');
+  app.set('trust proxy', trustProxyHops);
 
   app.use(helmet({
     contentSecurityPolicy: {

@@ -38,6 +38,9 @@ describe('security helper behavior', () => {
       expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: placeholder, CLIENT_URL: 'https://zipln.example' })).toContain('JWT_SECRET must not contain placeholder text');
     }
     expect(validateRuntimeConfig({ NODE_ENV: 'test', JWT_SECRET: '', CLIENT_URL: '' })).toEqual([]);
+    for (const hops of ['-1', '1.5', 'abc']) {
+      expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example', TRUST_PROXY_HOPS: hops })).toContain('TRUST_PROXY_HOPS must be a non-negative integer');
+    }
   });
 
   test('JWT is signed with HS256 and rejects alg=none', () => {
