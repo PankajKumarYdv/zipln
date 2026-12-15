@@ -220,7 +220,11 @@ MONGODB_URI=<your-mongodb-connection-string>
 
 JWT_SECRET=<your-secure-random-secret>
 
+# Generate with: openssl rand -base64 48 (minimum 32 characters)
+
 CLIENT_URL=<your-frontend-origin>
+
+TRUST_PROXY_HOPS=1
 
 FREE_DAILY_URL_LIMIT=10
 
@@ -232,6 +236,11 @@ PUBLIC_API_RATE_LIMIT_MAX=100
 
 PUBLIC_SHORT_URL_BASE=<your-public-short-url-domain>
 ```
+
+See [backend/.env.example](backend/.env.example) for the complete backend
+configuration. Production startup requires a 32-character JWT secret and
+`CLIENT_URL`; configure `TRUST_PROXY_HOPS` to match the trusted reverse proxy
+chain.
 
 Start the development server:
 
@@ -363,6 +372,24 @@ Zipln includes several security-focused features:
 * 🚫 Protected API routes
 * 🌍 CORS configuration
 * ⏳ Optional URL expiration
+
+#### Security audit follow-up
+
+`POST /api/billing/upgrade` does not grant Pro in production. Simulated upgrade
+is available only outside production when `ENABLE_SIMULATED_BILLING=true`.
+The payment webhook is a signature-verification placeholder and grants no
+entitlement until a real provider integration is completed.
+
+Helmet and a strict Content Security Policy are enabled, which partially
+mitigates finding 5. Web authentication still stores its bearer token in
+`localStorage` in this phase. An httpOnly cookie migration with CSRF protection
+is planned separately; until it is completed, XSS could expose the stored token.
+
+Backend tests use Jest, Supertest, and an in-memory MongoDB instance. Run them
+from `backend/` with `npm test`; use `npm run test:coverage` for coverage output.
+Production deployment must set `JWT_SECRET` (at least 32 random characters),
+`CLIENT_URL`, and `TRUST_PROXY_HOPS` to the actual trusted proxy count, and must
+serve the app over HTTPS.
 
 ---
 

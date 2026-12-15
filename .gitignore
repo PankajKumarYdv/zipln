@@ -151,3 +151,5 @@ node_modules
 psd
 thumb
 sketch
+# mongodb-memory-server test binaries
+backend/.mongo-binaries/
