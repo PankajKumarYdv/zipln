@@ -3,6 +3,13 @@ import rateLimit from 'express-rate-limit';
 
 const failures = new Map();
 const FAILURE_TTL_MS = 15 * 60 * 1000;
+const MAX_TRACKED_FAILURES = 5000;
+
+function removeExpiredFailures(now = Date.now()) {
+  for (const [key, record] of failures) {
+    if (now - record.updatedAt >= FAILURE_TTL_MS) failures.delete(key);
+  }
+}
 
 function attemptKey(req) {
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -19,6 +26,7 @@ export const loginAttemptLimiter = rateLimit({
 });
 
 export async function progressiveLoginDelay(req, _res, next) {
+  removeExpiredFailures();
   const key = attemptKey(req);
   req.loginAttemptKey = key;
   const record = failures.get(key);
@@ -32,9 +40,15 @@ export async function progressiveLoginDelay(req, _res, next) {
 }
 
 export function noteLoginFailure(key) {
+  removeExpiredFailures();
   const old = failures.get(key);
   const now = Date.now();
   const count = old && now - old.updatedAt < FAILURE_TTL_MS ? old.count + 1 : 1;
+  failures.delete(key);
+  if (failures.size >= MAX_TRACKED_FAILURES) {
+    const oldest = failures.keys().next().value;
+    if (oldest) failures.delete(oldest);
+  }
   failures.set(key, { count, updatedAt: now });
 }
 
