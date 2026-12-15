@@ -16,7 +16,13 @@ const upload = multer({
     destination: (_req, _file, cb) => cb(null, getUploadRoot()),
     filename: (_req, _file, cb) => cb(null, `${crypto.randomUUID()}.upload`),
   }),
-  limits: { fileSize: 2 * 1024 * 1024 },
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+    files: 1,
+    fields: 5,
+    parts: 6,
+    fieldSize: 1024,
+  },
 });
 
 export function receiveAndVerifyAvatar(req, res, next) {

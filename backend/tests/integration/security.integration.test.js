@@ -236,6 +236,14 @@ describe('security regressions', () => {
     expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`).attach('avatar', Buffer.from('<svg/>'), { filename: 'x.png', contentType: 'image/png' })).status).toBe(400);
     expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`).attach('avatar', Buffer.from('<svg/>'), { filename: 'x.svg', contentType: 'image/svg+xml' })).status).toBe(400);
     expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`).attach('avatar', Buffer.alloc(2 * 1024 * 1024 + 1), { filename: 'big.png', contentType: 'image/png' })).status).toBe(413);
+    const tooManyFields = request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`);
+    for (let index = 0; index < 6; index += 1) tooManyFields.field(`field${index}`, 'x');
+    expect((await tooManyFields).status).toBe(400);
+    expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`)
+      .field('long', 'x'.repeat(1025))).status).toBe(400);
+    expect((await request(app).post('/api/settings/avatar').set('Authorization', `Bearer ${auth}`)
+      .attach('avatar', png, { filename: 'one.png', contentType: 'image/png' })
+      .attach('avatar', png, { filename: 'two.png', contentType: 'image/png' })).status).toBe(400);
     await fs.unlink(path.join(getUploadRoot(), storedName)).catch(() => {});
   });
 

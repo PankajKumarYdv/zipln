@@ -9,9 +9,17 @@ import {
 import { composeAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { receiveAndVerifyAvatar } from '../middleware/avatarUpload.js';
+import rateLimit from 'express-rate-limit';
 
 const router = Router();
 const auth = composeAuth();
+const avatarLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many avatar uploads. Try again later.' },
+});
 
 router.patch(
   '/profile',
@@ -34,6 +42,7 @@ router.patch(
 
 router.post(
   '/avatar',
+  avatarLimiter,
   ...auth,
   receiveAndVerifyAvatar,
   uploadAvatar
