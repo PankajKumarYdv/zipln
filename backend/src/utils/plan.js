@@ -13,3 +13,14 @@ export function normalizeRole(user) {
 export function isProUser(user) {
   return normalizeRole(user) === 'pro';
 }
+
+export async function enforceProExpiry(user) {
+  if (!user || user.role !== 'pro' || !user.proExpiresAt) return user;
+  const expiresAt = new Date(user.proExpiresAt).getTime();
+  if (Number.isFinite(expiresAt) && expiresAt >= Date.now()) return user;
+  user.role = 'free';
+  user.proTier = 'none';
+  user.proExpiresAt = null;
+  await user.save();
+  return user;
+}

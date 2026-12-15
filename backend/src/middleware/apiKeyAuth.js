@@ -1,6 +1,6 @@
 import { ApiKey, hashApiKey } from '../models/ApiKey.js';
 import { User } from '../models/User.js';
-import { isProUser } from '../utils/plan.js';
+import { enforceProExpiry, isProUser } from '../utils/plan.js';
 
 const HEADER = 'x-api-key';
 
@@ -16,7 +16,11 @@ export async function apiKeyRequired(req, res, next) {
       return res.status(401).json({ message: 'Invalid API key' });
     }
     const user = await User.findById(doc.userId);
-    if (!user || !isProUser(user)) {
+    if (!user) {
+      return res.status(403).json({ message: 'API access requires an active Pro plan' });
+    }
+    await enforceProExpiry(user);
+    if (!isProUser(user)) {
       return res.status(403).json({ message: 'API access requires an active Pro plan' });
     }
     doc.lastUsedAt = new Date();

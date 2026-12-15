@@ -122,6 +122,28 @@ describe('security regressions', () => {
     expect(response.body.shortCode).toBeTruthy();
   });
 
+  test('expired Pro API key is denied and downgrades the account', async () => {
+    const expired = await createUser({
+      role: 'pro',
+      proTier: '1m',
+      proExpiresAt: new Date(Date.now() - 1000),
+    });
+    const raw = 'usk_expired-pro-integration-key';
+    await ApiKey.create({ userId: expired._id, name: 'expired', keyHash: hashApiKey(raw), keyPrefix: raw.slice(0, 12) });
+
+    const response = await request(app)
+      .post('/api/shorten')
+      .set('X-API-Key', raw)
+      .send({ url: 'https://example.com' });
+
+    expect(response.status).toBe(403);
+    expect((await User.findById(expired._id)).toObject()).toMatchObject({
+      role: 'free',
+      proTier: 'none',
+      proExpiresAt: null,
+    });
+  });
+
   test('wrong URL protocol is rejected and URL/analytics ownership remains enforced', async () => {
     const owner = await createUser();
     const other = await createUser();

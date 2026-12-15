@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
+import { enforceProExpiry } from '../utils/plan.js';
 
 export function authRequired(req, res, next) {
   const header = req.headers.authorization;
@@ -15,16 +16,6 @@ export function authRequired(req, res, next) {
   } catch {
     return res.status(401).json({ message: 'Invalid or expired token' });
   }
-}
-
-async function expireProIfNeeded(user) {
-  if (user.role !== 'pro' || !user.proExpiresAt) return;
-  const expMs = new Date(user.proExpiresAt).getTime();
-  if (Number.isNaN(expMs) || expMs >= Date.now()) return;
-  user.role = 'free';
-  user.proTier = 'none';
-  user.proExpiresAt = null;
-  await user.save();
 }
 
 export async function loadUser(req, res, next) {
@@ -51,8 +42,7 @@ export async function loadUser(req, res, next) {
     if (!user) {
       return res.status(401).json({ message: 'User not found' });
     }
-    await expireProIfNeeded(user);
-    req.user = await User.findById(req.userId);
+    req.user = await enforceProExpiry(user);
     next();
   } catch {
     return res.status(500).json({ message: 'Failed to load user' });
