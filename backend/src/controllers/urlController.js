@@ -186,6 +186,9 @@ export async function redirectByCode(req, res) {
 export function getPublicBase(req) {
   const fromEnv = process.env.PUBLIC_SHORT_URL_BASE;
   if (fromEnv) return fromEnv.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('PUBLIC_SHORT_URL_BASE is required in production');
+  }
   const host = req.get('host');
   const proto = req.protocol;
   return `${proto}://${host}`;

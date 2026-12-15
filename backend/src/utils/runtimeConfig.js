@@ -19,5 +19,8 @@ export function validateRuntimeConfig(env = process.env) {
   if (env.NODE_ENV === 'production' && !env.CLIENT_URL) {
     errors.push('CLIENT_URL is required in production');
   }
+  if (env.NODE_ENV === 'production' && !env.PUBLIC_SHORT_URL_BASE) {
+    errors.push('PUBLIC_SHORT_URL_BASE is required in production');
+  }
   return errors;
 }

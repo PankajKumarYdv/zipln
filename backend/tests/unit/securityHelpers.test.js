@@ -5,6 +5,7 @@ import { ipIsPublic } from '../../src/utils/ipAddress.js';
 import { validateRuntimeConfig } from '../../src/utils/runtimeConfig.js';
 import { extractClientIp } from '../../src/services/urlService.js';
 import { signToken } from '../../src/controllers/authController.js';
+import { getPublicBase } from '../../src/controllers/urlController.js';
 
 describe('security helper behavior', () => {
   test('validation middleware returns 400 and calls next only when clean', () => {
@@ -32,14 +33,32 @@ describe('security helper behavior', () => {
   });
 
   test('startup config requires strong JWT and production client origin', () => {
-    expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'short', CLIENT_URL: '' })).toHaveLength(2);
-    expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example' })).toEqual([]);
+    expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'short', CLIENT_URL: '' })).toHaveLength(3);
+    expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example', PUBLIC_SHORT_URL_BASE: 'https://short.example' })).toEqual([]);
     for (const placeholder of ['a'.repeat(32) + 'change', 'a'.repeat(32) + 'example', 'a'.repeat(32) + 'secret']) {
       expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: placeholder, CLIENT_URL: 'https://zipln.example' })).toContain('JWT_SECRET must not contain placeholder text');
     }
     expect(validateRuntimeConfig({ NODE_ENV: 'test', JWT_SECRET: '', CLIENT_URL: '' })).toEqual([]);
     for (const hops of ['-1', '1.5', 'abc']) {
-      expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example', TRUST_PROXY_HOPS: hops })).toContain('TRUST_PROXY_HOPS must be a non-negative integer');
+      expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example', PUBLIC_SHORT_URL_BASE: 'https://short.example', TRUST_PROXY_HOPS: hops })).toContain('TRUST_PROXY_HOPS must be a non-negative integer');
+    }
+    expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example' })).toContain('PUBLIC_SHORT_URL_BASE is required in production');
+  });
+
+  test('production short URLs cannot fall back to the request Host header', () => {
+    const previous = {
+      node: process.env.NODE_ENV,
+      base: process.env.PUBLIC_SHORT_URL_BASE,
+    };
+    process.env.NODE_ENV = 'production';
+    delete process.env.PUBLIC_SHORT_URL_BASE;
+    try {
+      expect(() => getPublicBase({ get: jest.fn(() => 'attacker.example'), protocol: 'http' }))
+        .toThrow('PUBLIC_SHORT_URL_BASE is required in production');
+    } finally {
+      process.env.NODE_ENV = previous.node;
+      if (previous.base === undefined) delete process.env.PUBLIC_SHORT_URL_BASE;
+      else process.env.PUBLIC_SHORT_URL_BASE = previous.base;
     }
   });
 

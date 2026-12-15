@@ -239,8 +239,9 @@ PUBLIC_SHORT_URL_BASE=<your-public-short-url-domain>
 
 See [backend/.env.example](backend/.env.example) for the complete backend
 configuration. Production startup requires a 32-character JWT secret and
-`CLIENT_URL`; configure `TRUST_PROXY_HOPS` as a non-negative integer matching
-the exact trusted reverse proxy chain in front of the backend.
+`CLIENT_URL` and `PUBLIC_SHORT_URL_BASE`; configure `TRUST_PROXY_HOPS` as a
+non-negative integer matching the exact trusted reverse proxy chain in front
+of the backend.
 
 Start the development server:
 
