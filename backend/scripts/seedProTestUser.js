@@ -1,8 +1,7 @@
 /**
  * Creates or upgrades a Pro user for local testing.
  *
- * Defaults (override via .env):
- *   SEED_PRO_EMAIL, SEED_PRO_PASSWORD, SEED_PRO_NAME
+ * Configure SEED_PRO_EMAIL and SEED_PRO_PASSWORD in the environment.
  *
  * Run: npm run seed:pro
  */
@@ -11,12 +10,20 @@ import mongoose from 'mongoose';
 import { connectDb } from '../src/config/db.js';
 import { User } from '../src/models/User.js';
 
-const email = (process.env.SEED_PRO_EMAIL || 'pro.test@shortlink.dev').toLowerCase();
-const password = process.env.SEED_PRO_PASSWORD || 'ProTest123!';
+const email = process.env.SEED_PRO_EMAIL?.trim().toLowerCase();
+const password = process.env.SEED_PRO_PASSWORD;
 const name = process.env.SEED_PRO_NAME || 'Pro Tester';
 const proExpiresAt = new Date('2099-12-31T23:59:59.000Z');
 
 async function main() {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('[seed:pro] Refusing to run in production.');
+    process.exit(1);
+    return;
+  }
+  if (!email || !password) {
+    throw new Error('SEED_PRO_EMAIL and SEED_PRO_PASSWORD are required');
+  }
   await connectDb();
 
   let user = await User.findOne({ email });
@@ -30,10 +37,10 @@ async function main() {
     await user.save();
     console.log('[seed:pro] Updated existing user to Pro:', email);
     if (process.env.SEED_PRO_RESET_PASSWORD === '1') {
-      console.log('[seed:pro] Password set to:', password);
+      console.log('[seed:pro] Password updated.');
     } else {
       console.log(
-        '[seed:pro] Password unchanged. Use SEED_PRO_RESET_PASSWORD=1 to set it to SEED_PRO_PASSWORD / default.'
+        '[seed:pro] Password unchanged. Set SEED_PRO_RESET_PASSWORD=1 to update it.'
       );
     }
   } else {
@@ -46,7 +53,6 @@ async function main() {
       proExpiresAt,
     });
     console.log('[seed:pro] Created Pro test user:', email);
-    console.log('[seed:pro] Password:', password);
   }
 
   await mongoose.disconnect();
