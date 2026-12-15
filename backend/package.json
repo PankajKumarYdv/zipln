@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "seed:pro": "node scripts/seedProTestUser.js",
+    "lint": "eslint . --max-warnings=0",
     "test": "npm run test:unit && npm run test:integration",
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config=tests/jest.config.cjs --runInBand tests/unit",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config=tests/jest.config.cjs --runInBand tests/integration",
@@ -29,6 +30,8 @@
     "whoiser": "^2.0.0-beta.10"
   },
   "devDependencies": {
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "jest": "^30.4.2",
     "mongodb-memory-server": "^12.0.0",
     "nodemon": "^3.1.7",

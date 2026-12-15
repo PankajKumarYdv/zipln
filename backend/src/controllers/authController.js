@@ -65,7 +65,7 @@ export async function register(req, res) {
       token,
       user: userPayload(user),
     });
-  } catch (e) {
+  } catch {
     return res.status(500).json({ message: 'Registration failed' });
   }
 }

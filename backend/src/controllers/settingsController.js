@@ -1,7 +1,6 @@
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import bcrypt from 'bcryptjs';
 import { validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { Url } from '../models/Url.js';
