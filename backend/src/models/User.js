@@ -12,6 +12,8 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     password: { type: String, required: true, minlength: 8, select: false },
+    failedLoginAttempts: { type: Number, default: 0, select: false },
+    loginLockedUntil: { type: Date, default: null, select: false },
     role: {
       type: String,
       enum: ['free', 'pro'],
