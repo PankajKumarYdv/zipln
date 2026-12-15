@@ -2,6 +2,30 @@ import jwt from 'jsonwebtoken';
 import { validationResult } from 'express-validator';
 import { User } from '../models/User.js';
 import { normalizeRole } from '../utils/plan.js';
+import { clearLoginFailures, noteLoginFailure } from '../middleware/loginAttemptGuard.js';
+
+const LOGIN_LOCK_THRESHOLD = 5;
+const LOGIN_LOCK_DURATION_MS = 15 * 60 * 1000;
+
+async function recordFailedLogin(userId, now = new Date()) {
+  const lockUntil = new Date(now.getTime() + LOGIN_LOCK_DURATION_MS);
+  await User.collection.updateOne(
+    { _id: userId, loginLockedUntil: { $not: { $gt: now } } },
+    [
+      { $set: { failedLoginAttempts: { $add: [{ $ifNull: ['$failedLoginAttempts', 0] }, 1] } } },
+      {
+        $set: {
+          loginLockedUntil: {
+            $cond: [{ $gte: ['$failedLoginAttempts', LOGIN_LOCK_THRESHOLD] }, lockUntil, '$loginLockedUntil'],
+          },
+          failedLoginAttempts: {
+            $cond: [{ $gte: ['$failedLoginAttempts', LOGIN_LOCK_THRESHOLD] }, 0, '$failedLoginAttempts'],
+          },
+        },
+      },
+    ]
+  );
+}
 
 export function signToken(userId) {
   return jwt.sign({ sub: userId }, process.env.JWT_SECRET, {
@@ -57,22 +81,18 @@ export async function login(req, res) {
       '+password +failedLoginAttempts +loginLockedUntil'
     );
     if (user?.loginLockedUntil && user.loginLockedUntil > new Date()) {
-      return res.status(429).json({ message: 'Account temporarily locked. Try again later.' });
+      noteLoginFailure(req.loginAttemptKey);
+      return res.status(401).json({ message: 'Invalid email or password' });
     }
     if (!user || !(await user.comparePassword(password))) {
-      if (user) {
-        user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
-        if (user.failedLoginAttempts >= 5) {
-          user.failedLoginAttempts = 0;
-          user.loginLockedUntil = new Date(Date.now() + 15 * 60 * 1000);
-        }
-        await user.save();
-      }
+      if (user) await recordFailedLogin(user._id);
+      noteLoginFailure(req.loginAttemptKey);
       return res.status(401).json({ message: 'Invalid email or password' });
     }
     user.failedLoginAttempts = 0;
     user.loginLockedUntil = null;
     await user.save();
+    clearLoginFailures(req.loginAttemptKey);
     const token = signToken(user._id.toString());
     return res.json({
       token,

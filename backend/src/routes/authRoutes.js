@@ -4,6 +4,7 @@ import { register, login, me } from '../controllers/authController.js';
 import { authRequired, loadUser, composeAuth } from '../middleware/auth.js';
 import rateLimit from 'express-rate-limit';
 import { validate } from '../middleware/validate.js';
+import { loginAttemptLimiter, progressiveLoginDelay } from '../middleware/loginAttemptGuard.js';
 
 const router = Router();
 const authLimiter = rateLimit({
@@ -26,7 +27,7 @@ const loginRules = [
 ];
 
 router.post('/register', authLimiter, registerRules, validate, register);
-router.post('/login', authLimiter, loginRules, validate, login);
+router.post('/login', authLimiter, loginAttemptLimiter, progressiveLoginDelay, loginRules, validate, login);
 router.get('/me', ...composeAuth(), me);
 
 export default router;

@@ -205,11 +205,29 @@ describe('security regressions', () => {
     await createUser({ email: 'lockout@example.test' });
     const attempts = () => request(app).post('/api/auth/login').set('X-Forwarded-For', '198.51.100.40').send({ email: 'lockout@example.test', password: 'wrong-password' });
     for (let i = 0; i < 5; i += 1) expect((await attempts()).status).toBe(401);
-    expect((await attempts()).status).toBe(429); // account lockout
-    for (let i = 0; i < 4; i += 1) expect((await attempts()).status).toBe(429);
+    expect((await attempts()).status).toBe(401); // generic account lockout response
+    for (let i = 0; i < 4; i += 1) expect((await attempts()).status).toBe(401);
     const rateLimited = await attempts();
     expect(rateLimited.status).toBe(429);
     expect(rateLimited.body.message).toMatch(/authentication attempts/i);
+  });
+
+  test('concurrent failed logins atomically increment attempts and lock generically', async () => {
+    const user = await createUser({ email: 'parallel-login@example.test' });
+    const responses = await Promise.all(Array.from({ length: 5 }, (_, index) => request(app)
+      .post('/api/auth/login')
+      .set('X-Forwarded-For', `198.51.100.${60 + index}`)
+      .send({ email: 'parallel-login@example.test', password: 'wrong-password' })));
+
+    expect(responses.every((response) => response.status === 401)).toBe(true);
+    const stored = await User.findById(user._id).select('+failedLoginAttempts +loginLockedUntil');
+    expect(stored.failedLoginAttempts).toBe(0);
+    expect(stored.loginLockedUntil.getTime()).toBeGreaterThan(Date.now());
+    const locked = await request(app).post('/api/auth/login')
+      .set('X-Forwarded-For', '198.51.100.70')
+      .send({ email: 'parallel-login@example.test', password: 'CorrectHorse123!' });
+    expect(locked.status).toBe(401);
+    expect(locked.body.message).toBe('Invalid email or password');
   });
 
   test('register and login return bearer token; protected route rejects missing token', async () => {
