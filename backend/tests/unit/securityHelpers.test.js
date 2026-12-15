@@ -34,6 +34,9 @@ describe('security helper behavior', () => {
   test('startup config requires strong JWT and production client origin', () => {
     expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'short', CLIENT_URL: '' })).toHaveLength(2);
     expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: 'x'.repeat(32), CLIENT_URL: 'https://zipln.example' })).toEqual([]);
+    for (const placeholder of ['a'.repeat(32) + 'change', 'a'.repeat(32) + 'example', 'a'.repeat(32) + 'secret']) {
+      expect(validateRuntimeConfig({ NODE_ENV: 'production', JWT_SECRET: placeholder, CLIENT_URL: 'https://zipln.example' })).toContain('JWT_SECRET must not contain placeholder text');
+    }
     expect(validateRuntimeConfig({ NODE_ENV: 'test', JWT_SECRET: '', CLIENT_URL: '' })).toEqual([]);
   });
 
