@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import { publicShorten } from '../controllers/urlController.js';
 import { apiKeyRequired } from '../middleware/apiKeyAuth.js';
 import { dailyUrlCreateLimit } from '../middleware/dailyUrlLimit.js';
+import { validate } from '../middleware/validate.js';
 
 const router = Router();
 
@@ -22,6 +23,7 @@ router.post(
   },
   dailyUrlCreateLimit,
   shortenRules,
+  validate,
   publicShorten
 );
 

@@ -12,6 +12,7 @@ import {
 } from '../controllers/urlAnalyticsController.js';
 import { composeAuth } from '../middleware/auth.js';
 import { dailyUrlCreateLimit } from '../middleware/dailyUrlLimit.js';
+import { validate } from '../middleware/validate.js';
 
 const router = Router();
 const auth = composeAuth();
@@ -23,12 +24,13 @@ const createRules = [
 ];
 
 router.get('/', ...auth, listMine);
-router.post('/', ...auth, dailyUrlCreateLimit, createRules, createMine);
+router.post('/', ...auth, dailyUrlCreateLimit, createRules, validate, createMine);
 
 router.get(
   '/:id/stats/summary',
   ...auth,
   param('id').isMongoId(),
+  validate,
   analyticsSummary
 );
 router.get(
@@ -37,6 +39,7 @@ router.get(
   param('id').isMongoId(),
   query('page').optional().isInt({ min: 1 }),
   query('limit').optional().isInt({ min: 1, max: 50 }),
+  validate,
   analyticsEvents
 );
 router.get(
@@ -44,6 +47,7 @@ router.get(
   ...auth,
   param('id').isMongoId(),
   query('period').optional().isIn(['day', 'week', 'month', 'year', 'all']),
+  validate,
   analyticsChart
 );
 
@@ -52,6 +56,7 @@ router.get(
   '/:id/analytics/summary',
   ...auth,
   param('id').isMongoId(),
+  validate,
   analyticsSummary
 );
 router.get(
@@ -60,6 +65,7 @@ router.get(
   param('id').isMongoId(),
   query('page').optional().isInt({ min: 1 }),
   query('limit').optional().isInt({ min: 1, max: 50 }),
+  validate,
   analyticsEvents
 );
 router.get(
@@ -67,9 +73,10 @@ router.get(
   ...auth,
   param('id').isMongoId(),
   query('period').optional().isIn(['day', 'week', 'month', 'year', 'all']),
+  validate,
   analyticsChart
 );
 
-router.delete('/:id', ...auth, param('id').isMongoId(), removeMine);
+router.delete('/:id', ...auth, param('id').isMongoId(), validate, removeMine);
 
 export default router;
