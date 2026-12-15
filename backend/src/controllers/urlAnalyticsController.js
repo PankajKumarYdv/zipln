@@ -90,9 +90,12 @@ export async function analyticsEvents(req, res) {
       return res.status(404).json({ message: 'URL not found' });
     }
 
-    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
-    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
-    const skip = (page - 1) * limit;
+    const pro = isProUser(req.user);
+    const requestedPage = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const requestedLimit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const page = pro ? requestedPage : 1;
+    const limit = pro ? requestedLimit : 5;
+    const skip = pro ? (page - 1) * limit : 0;
 
     const [total, rows] = await Promise.all([
       ClickAnalytics.countDocuments({ urlId: urlDoc._id }),
@@ -100,26 +103,31 @@ export async function analyticsEvents(req, res) {
         .sort({ clickedAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select(
-          'clickedAt deviceType osType browserName isp location country vpnLikely ip userAgent whoisSummary'
-        )
+        .select(pro
+          ? 'clickedAt deviceType osType browserName isp location country vpnLikely ip userAgent whoisSummary'
+          : 'clickedAt deviceType osType browserName')
         .lean(),
     ]);
 
-  const events = rows.map((r) => ({
-    id: String(r._id),
-    clickedAt: r.clickedAt,
-    deviceType: r.deviceType || 'unknown',
-    osType: r.osType || 'unknown',
-    browserName: r.browserName || 'unknown',
-    isp: r.isp || '—',
-    location: r.location || r.country || '—',
-    country: r.country || '—',
-    vpnLikely: Boolean(r.vpnLikely),
-    ip: r.ip || '—',
-    userAgent: r.userAgent || '',
-    whoisSummary: r.whoisSummary || '',
-  }));
+    const events = rows.map((r) => {
+      const event = {
+        id: String(r._id),
+        clickedAt: r.clickedAt,
+        deviceType: r.deviceType || 'unknown',
+        osType: r.osType || 'unknown',
+        browserName: r.browserName || 'unknown',
+      };
+      if (pro) Object.assign(event, {
+        isp: r.isp || '—',
+        location: r.location || r.country || '—',
+        country: r.country || '—',
+        vpnLikely: Boolean(r.vpnLikely),
+        ip: r.ip || '—',
+        userAgent: r.userAgent || '',
+        whoisSummary: r.whoisSummary || '',
+      });
+      return event;
+    });
 
     return res.json({
       events,
@@ -127,12 +135,12 @@ export async function analyticsEvents(req, res) {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit) || 1,
-        hasNext: skip + events.length < total,
+        totalPages: pro ? (Math.ceil(total / limit) || 1) : 1,
+        hasNext: pro && skip + events.length < total,
         hasPrev: page > 1,
       },
-      tier: isProUser(req.user) ? 'pro' : 'free',
-      previewUnblurredRows: isProUser(req.user) ? null : 5,
+      tier: pro ? 'pro' : 'free',
+      previewUnblurredRows: pro ? null : 5,
     });
   } catch (e) {
     console.error('analyticsEvents', e);

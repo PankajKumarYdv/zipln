@@ -160,6 +160,38 @@ describe('security regressions', () => {
     expect((await request(app).delete(`/api/urls/${urlId}`).set('Authorization', `Bearer ${otherAuth}`)).status).toBe(404);
   });
 
+  test('free analytics exposes at most five nonsensitive preview rows', async () => {
+    const owner = await createUser();
+    const auth = bearerFor(owner);
+    const created = await request(app).post('/api/urls').set('Authorization', `Bearer ${auth}`).send({ url: 'https://preview.example' });
+    const urlId = created.body.url.id;
+    await ClickAnalytics.insertMany(Array.from({ length: 7 }, (_, index) => ({
+      urlId,
+      shortCode: created.body.url.shortCode,
+      clickedAt: new Date(Date.now() - index * 1000),
+      ip: '203.0.113.8',
+      userAgent: 'sensitive user agent',
+      isp: 'private isp',
+      location: 'private location',
+      country: 'private country',
+      vpnLikely: true,
+      whoisSummary: 'private whois',
+    })));
+
+    const response = await request(app)
+      .get(`/api/urls/${urlId}/stats/activity?page=2&limit=50`)
+      .set('Authorization', `Bearer ${auth}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.events).toHaveLength(5);
+    expect(response.body.pagination).toMatchObject({ page: 1, totalPages: 1, hasNext: false });
+    for (const event of response.body.events) {
+      for (const field of ['ip', 'userAgent', 'isp', 'location', 'country', 'vpnLikely', 'whoisSummary']) {
+        expect(event).not.toHaveProperty(field);
+      }
+    }
+  });
+
   test('missing accounts and expired Pro sessions cannot use protected features', async () => {
     const removedId = '507f1f77bcf86cd799439011';
     expect((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${bearerFor({ _id: removedId })}`)).status).toBe(401);

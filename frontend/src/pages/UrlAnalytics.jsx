@@ -246,8 +246,8 @@ export function UrlAnalytics() {
             <p className="mt-1 text-sm text-slate-600">
               Parsed from each click&apos;s <strong>User-Agent</strong> and <strong>IP</strong>.
               Geo/ISP uses HTTPS geolocation; <strong>WHOIS</strong> uses registry data for the IP
-              (filled asynchronously after the redirect). {LIMIT} rows per page. Free: first{' '}
-              {FREE_PREVIEW_ROWS} rows sharp; the rest blurred.
+              (filled asynchronously after the redirect). {LIMIT} rows per page. Free accounts
+              receive up to {FREE_PREVIEW_ROWS} nonsensitive preview rows.
             </p>
 
             <div className="relative mt-6 overflow-x-auto">
@@ -255,21 +255,21 @@ export function UrlAnalytics() {
                 <thead>
                   <tr className="border-b border-slate-200/80 text-xs uppercase text-slate-500">
                     <th className="pb-2 pr-2">When</th>
-                    <th className="pb-2 pr-2">IP</th>
+                    {isPro && <th className="pb-2 pr-2">IP</th>}
                     <th className="pb-2 pr-2">Device</th>
                     <th className="pb-2 pr-2">OS</th>
                     <th className="pb-2 pr-2">Browser</th>
-                    <th className="pb-2 pr-2 max-w-[140px]">User-Agent</th>
-                    <th className="pb-2 pr-2">ISP</th>
-                    <th className="pb-2 pr-2">Location</th>
-                    <th className="pb-2 pr-2 min-w-[180px]">WHOIS / network</th>
-                    <th className="pb-2">VPN?</th>
+                    {isPro && <th className="pb-2 pr-2 max-w-[140px]">User-Agent</th>}
+                    {isPro && <th className="pb-2 pr-2">ISP</th>}
+                    {isPro && <th className="pb-2 pr-2">Location</th>}
+                    {isPro && <th className="pb-2 pr-2 min-w-[180px]">WHOIS / network</th>}
+                    {isPro && <th className="pb-2">VPN?</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/60">
                   {events.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-slate-500">
+                      <td colSpan={isPro ? 10 : 4} className="py-10 text-center text-slate-500">
                         No visit rows yet. Open your short URL once (or click it from the dashboard
                         copy link); device rows appear immediately, geo/WHOIS fill within a few
                         seconds.
@@ -288,21 +288,21 @@ export function UrlAnalytics() {
                           <td className="py-2 pr-2 align-top whitespace-nowrap">
                             {b(formatDt(ev.clickedAt))}
                           </td>
-                          <td className="py-2 pr-2 align-top font-mono text-xs">
+                          {isPro && <td className="py-2 pr-2 align-top font-mono text-xs">
                             {b(trunc(ev.ip, 22))}
-                          </td>
+                          </td>}
                           <td className="py-2 pr-2 align-top">{b(ev.deviceType)}</td>
                           <td className="py-2 pr-2 align-top">{b(ev.osType)}</td>
                           <td className="py-2 pr-2 align-top">{b(ev.browserName)}</td>
-                          <td className="py-2 pr-2 align-top max-w-[160px] break-all text-xs text-slate-600">
+                          {isPro && <td className="py-2 pr-2 align-top max-w-[160px] break-all text-xs text-slate-600">
                             {b(trunc(ev.userAgent, 48))}
-                          </td>
-                          <td className="py-2 pr-2 align-top">{b(ev.isp)}</td>
-                          <td className="py-2 pr-2 align-top">{b(ev.location)}</td>
-                          <td className="py-2 pr-2 align-top text-xs text-slate-600">
+                          </td>}
+                          {isPro && <td className="py-2 pr-2 align-top">{b(ev.isp)}</td>}
+                          {isPro && <td className="py-2 pr-2 align-top">{b(ev.location)}</td>}
+                          {isPro && <td className="py-2 pr-2 align-top text-xs text-slate-600">
                             {b(trunc(ev.whoisSummary, 120))}
-                          </td>
-                          <td className="py-2 align-top">{b(ev.vpnLikely ? 'Likely' : '—')}</td>
+                          </td>}
+                          {isPro && <td className="py-2 align-top">{b(ev.vpnLikely ? 'Likely' : '—')}</td>}
                         </tr>
                       );
                     })
