@@ -177,6 +177,19 @@ describe('security regressions', () => {
     expect((await request(limitedApp).get(`/${link.shortCode}`)).status).toBe(429);
   });
 
+  test('concurrent redirects atomically preserve every click count increment', async () => {
+    const link = await createGuestShortUrl('https://concurrent-clicks.example');
+    const requests = Array.from({ length: 100 }, () => request(app)
+      .get(`/${link.shortCode}`)
+      .set('Accept', 'text/plain'));
+
+    const responses = await Promise.all(requests);
+    expect(responses.every((response) => response.status === 302)).toBe(true);
+    expect(await ClickAnalytics.countDocuments({ urlId: link._id })).toBe(100);
+    const stored = await Url.findById(link._id);
+    expect(stored.clickCount).toBe(100);
+  });
+
   test('free analytics exposes at most five nonsensitive preview rows', async () => {
     const owner = await createUser();
     const auth = bearerFor(owner);

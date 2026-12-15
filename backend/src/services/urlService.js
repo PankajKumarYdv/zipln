@@ -123,8 +123,7 @@ export async function recordClick({ urlDoc, req }) {
     vpnLikely: false,
   });
 
-  urlDoc.clickCount += 1;
-  await urlDoc.save();
+  await Url.updateOne({ _id: urlDoc._id }, { $inc: { clickCount: 1 } });
 
   enrichVisitorRecord(doc._id, ClickAnalytics, ip).catch(() => {});
 }
