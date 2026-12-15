@@ -6,6 +6,38 @@ function cleanIp(ip) {
   return ip.replace(/^::ffff:/i, '').trim();
 }
 
+const ENRICHMENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const ENRICHMENT_CACHE_MAX_ENTRIES = 5000;
+const enrichmentCache = new Map();
+const enrichmentInFlight = new Map();
+
+async function getEnrichmentForIp(ip) {
+  const clean = cleanIp(ip);
+  const cached = enrichmentCache.get(clean);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+  if (cached) enrichmentCache.delete(clean);
+  if (enrichmentInFlight.has(clean)) return enrichmentInFlight.get(clean);
+
+  const pending = Promise.all([lookupGeo(clean), lookupWhoisSummary(clean)])
+    .then(([geo, whoisSummary]) => {
+      if (enrichmentCache.size >= ENRICHMENT_CACHE_MAX_ENTRIES) {
+        const oldest = enrichmentCache.keys().next().value;
+        if (oldest) enrichmentCache.delete(oldest);
+      }
+      const value = { geo, whoisSummary };
+      enrichmentCache.set(clean, { value, expiresAt: Date.now() + ENRICHMENT_CACHE_TTL_MS });
+      return value;
+    })
+    .finally(() => enrichmentInFlight.delete(clean));
+  enrichmentInFlight.set(clean, pending);
+  return pending;
+}
+
+export function clearEnrichmentCache() {
+  enrichmentCache.clear();
+  enrichmentInFlight.clear();
+}
+
 /**
  * HTTPS geo (works when plain HTTP to ip-api is blocked).
  */
@@ -91,10 +123,7 @@ export async function lookupWhoisSummary(ip) {
  * Geo + WHOIS in parallel; safe to call fire-and-forget after recording a click.
  */
 export async function enrichVisitorRecord(clickId, ClickModel, ip) {
-  const [geo, whoisSummary] = await Promise.all([
-    lookupGeo(ip),
-    lookupWhoisSummary(ip),
-  ]);
+  const { geo, whoisSummary } = await getEnrichmentForIp(ip);
   await ClickModel.findByIdAndUpdate(clickId, {
     country: geo.country,
     location: geo.location,

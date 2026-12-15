@@ -83,6 +83,14 @@ export function createApp() {
     message: { message: 'Too many guest shortens, try again later' },
   });
 
+  const redirectLimiter = rateLimit({
+    windowMs: Number.parseInt(process.env.REDIRECT_RATE_LIMIT_WINDOW_MS, 10) || 60 * 1000,
+    max: Number.parseInt(process.env.REDIRECT_RATE_LIMIT_MAX, 10) || 120,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { message: 'Too many redirects. Try again shortly.' },
+  });
+
   app.use('/api/auth', authRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/urls', urlRoutes);
@@ -99,8 +107,8 @@ export function createApp() {
     if (isReservedShortCode(shortCode)) {
       return res.status(404).json({ message: 'Not found' });
     }
-    return redirectByCode(req, res, next);
-  });
+    return next();
+  }, redirectLimiter, redirectByCode);
 
   app.use((err, _req, res, _next) => {
     console.error(err);

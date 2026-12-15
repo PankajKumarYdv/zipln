@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import request from 'supertest';
-import { app } from '../../src/app.js';
+import { app, createApp } from '../../src/app.js';
 import { User } from '../../src/models/User.js';
 import { Url } from '../../src/models/Url.js';
 import { ClickAnalytics } from '../../src/models/ClickAnalytics.js';
@@ -158,6 +158,23 @@ describe('security regressions', () => {
     expect(await ClickAnalytics.countDocuments({ urlId })).toBe(1);
     expect((await request(app).get(`/api/urls/${urlId}/stats/summary`).set('Authorization', `Bearer ${otherAuth}`)).status).toBe(404);
     expect((await request(app).delete(`/api/urls/${urlId}`).set('Authorization', `Bearer ${otherAuth}`)).status).toBe(404);
+  });
+
+  test('redirect rate limit permits normal requests then returns 429', async () => {
+    const previous = {
+      window: process.env.REDIRECT_RATE_LIMIT_WINDOW_MS,
+      max: process.env.REDIRECT_RATE_LIMIT_MAX,
+    };
+    process.env.REDIRECT_RATE_LIMIT_WINDOW_MS = '60000';
+    process.env.REDIRECT_RATE_LIMIT_MAX = '2';
+    const limitedApp = createApp();
+    process.env.REDIRECT_RATE_LIMIT_WINDOW_MS = previous.window;
+    process.env.REDIRECT_RATE_LIMIT_MAX = previous.max;
+    const link = await createGuestShortUrl('https://rate-limit.example');
+
+    expect((await request(limitedApp).get(`/${link.shortCode}`)).status).toBe(302);
+    expect((await request(limitedApp).get(`/${link.shortCode}`)).status).toBe(302);
+    expect((await request(limitedApp).get(`/${link.shortCode}`)).status).toBe(429);
   });
 
   test('free analytics exposes at most five nonsensitive preview rows', async () => {
