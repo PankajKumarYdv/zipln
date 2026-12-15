@@ -386,6 +386,11 @@ mitigates finding 5. Web authentication still stores its bearer token in
 `localStorage` in this phase. An httpOnly cookie migration with CSRF protection
 is planned separately; until it is completed, XSS could expose the stored token.
 
+TODO (separate security issue): migrate browser-session authentication to a
+`Secure`, `HttpOnly`, `SameSite` cookie with CSRF protection, then remove the
+web app's localStorage bearer token. Keep Bearer authentication only for API
+keys and the browser extension.
+
 Backend tests use Jest, Supertest, and an in-memory MongoDB instance. Run them
 from `backend/` with `npm test`; use `npm run test:coverage` for coverage output.
 Production deployment must set `JWT_SECRET` (at least 32 random characters),
