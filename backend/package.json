@@ -6,24 +6,32 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "seed:pro": "node scripts/seedProTestUser.js"
+    "seed:pro": "node scripts/seedProTestUser.js",
+    "test": "npm run test:unit && npm run test:integration",
+    "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config=tests/jest.config.cjs --runInBand tests/unit",
+    "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config=tests/jest.config.cjs --runInBand tests/integration",
+    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config=tests/jest.config.cjs --runInBand --coverage tests"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
-    "dns": "^0.2.2",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
     "express-rate-limit": "^7.4.0",
     "express-validator": "^7.2.0",
+    "file-type": "^22.3.0",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.7.0",
-    "multer": "^1.4.5-lts.1",
+    "multer": "^2.5.0",
     "nanoid": "^5.0.7",
     "ua-parser-js": "^1.0.39",
     "whoiser": "^2.0.0-beta.10"
   },
   "devDependencies": {
-    "nodemon": "^3.1.7"
+    "jest": "^30.4.2",
+    "mongodb-memory-server": "^12.0.0",
+    "nodemon": "^3.1.7",
+    "supertest": "^7.3.2"
   }
 }
